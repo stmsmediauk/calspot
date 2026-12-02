@@ -197,17 +197,27 @@ export function BookingForm({
         </div>
         {demo && <span className={styles.eyebrow}>Local demo complete</span>}
         <h2 ref={heading} tabIndex={-1}>
-          Your request is ready.
+          {demo ? "Your request is ready." : "Request sent."}
         </h2>
         <p>
-          Thanks, {player.name.split(" ")[0]}. Your request is{" "}
-          <strong>pending coach approval</strong>.
+          Thanks, {player.name.split(" ")[0]}.{" "}
+          {demo ? (
+            <>
+              Your request is <strong>pending coach approval</strong>.
+            </>
+          ) : (
+            <>
+              {shortName} has been emailed your request and it’s{" "}
+              <strong>pending coach approval</strong>.
+            </>
+          )}
         </p>
         {summary}
         {hasWhatsApp(profile.whatsapp) && (
           <p className={styles.whatsappHint}>
-            Tap the WhatsApp button to open a chat with your request ready to
-            send. It is sent when you press Send in WhatsApp.
+            {demo
+              ? "Tap the WhatsApp button to open a chat with your request ready to send. It is sent when you press Send in WhatsApp."
+              : `Want a quicker reply? Message ${shortName} on WhatsApp too. Tap the button and press Send in WhatsApp.`}
           </p>
         )}
         <p className={styles.notice}>
@@ -222,7 +232,7 @@ export function BookingForm({
           {hasWhatsApp(profile.whatsapp) && (
             <WhatsAppButton
               variant="solid"
-              label={`Send to ${shortName} on WhatsApp`}
+              label={demo ? `Send to ${shortName} on WhatsApp` : `Also message ${shortName} on WhatsApp`}
               message={`Hi ${shortName}, I’d like to request ${lesson.capacity > 1 && spaces > 1 ? `${spaces} spaces in ` : ""}${lesson.name.toLowerCase()} at ${venue.name} on ${whenText}${repeatText}.${lesson.capacity > 1 && spaces > 1 && guests.slice(0, spaces - 1).some((g) => g.trim()) ? ` Playing: ${player.name.trim()}, ${guests.slice(0, spaces - 1).map((g) => g.trim()).filter(Boolean).join(", ")}.` : ""}${player.message.trim() ? ` ${player.message.trim()}` : ""} Please could you confirm availability? Thanks, ${player.name.trim()}.`}
             />
           )}

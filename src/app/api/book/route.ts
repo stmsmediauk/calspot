@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { sendRequestEmail } from "@/lib/request-email";
 
 /**
  * Receives booking requests from coach pages. It filters out bots before the
@@ -121,5 +122,49 @@ export async function POST(request: Request) {
       /taken|not available/i.test(m) ? 409 : 400,
     );
   }
+  // Tell the coach by email. Runs after the response so it never slows or fails
+  // the player's booking.
+  after(async () => {
+    try {
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+      const { data: coach } = await supabase
+        .from("coaches")
+        .select("id, owner_id, profile")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (!coach) return;
+      const [{ data: user }, { data: club }, { data: lesson }] =
+        await Promise.all([
+          supabase.auth.admin.getUserById(coach.owner_id),
+          supabase.from("clubs").select("name").eq("id", details.p_club).maybeSingle(),
+          supabase.from("lessons").select("name").eq("id", details.p_lesson).maybeSingle(),
+        ]);
+      const to = user?.user?.email;
+      if (!to) return;
+      const hour = details.p_hour;
+      const hh = String(Math.floor(hour)).padStart(2, "0");
+      const mm = String(Math.round((hour % 1) * 60)).padStart(2, "0");
+      const day = new Date(`${details.p_date}T12:00:00Z`).toLocaleDateString(
+        "en-GB",
+        { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" },
+      );
+      const name = String((coach.profile as { name?: string })?.name ?? "");
+      await sendRequestEmail({
+        to,
+        coachFirstName: name.split(" ")[0] || "there",
+        playerName: details.p_name,
+        playerEmail: details.p_email,
+        playerPhone: details.p_phone,
+        lesson: lesson?.name ?? "Lesson",
+        club: club?.name ?? "",
+        when: `${day}, ${hh}:${mm}`,
+        weeks,
+        spaces,
+        message: details.p_message,
+      });
+    } catch (e) {
+      console.error("Coach notification failed", e);
+    }
+  });
   return NextResponse.json({ ok: true });
 }
