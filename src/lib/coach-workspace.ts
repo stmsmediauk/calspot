@@ -83,10 +83,28 @@ async function loadPlan(): Promise<Plan | null> {
   };
 }
 
+let authRetry: ReturnType<typeof setTimeout> | undefined;
+
 async function refresh() {
   const supabase = createClient();
-  const { data } = await supabase.auth.getUser();
+  const { data, error: authError } = await supabase.auth.getUser();
   const user = data.user;
+  // A network blip (for example a phone waking up with no signal) is not a
+  // sign-out. Keep the session and try again instead of sending them to log in.
+  if (
+    !user &&
+    authError &&
+    (authError.name === "AuthRetryableFetchError" ||
+      (authError.status ?? 0) >= 500 ||
+      authError.status === 0)
+  ) {
+    if (authRetry === undefined)
+      authRetry = setTimeout(() => {
+        authRetry = undefined;
+        void refresh();
+      }, 3000);
+    return;
+  }
   if (!user) {
     saved = emptySaved();
     signedInAs = null;
